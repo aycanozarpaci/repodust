@@ -8,7 +8,12 @@ use std::path::{Path, PathBuf};
 
 /// Returns the mount point at `path` itself or anywhere below it.
 pub fn at_or_below(path: &Path) -> Option<PathBuf> {
-    list().into_iter().find(|m| is_within(m, path))
+    let list = list();
+    if list.is_empty() && cfg!(any(target_os = "linux", target_os = "macos")) {
+        // There is always a root, so an empty list means it could not be read. Assume the worst.
+        return Some("/".into());
+    }
+    list.into_iter().find(|m| is_within(m, path))
 }
 
 #[cfg(target_os = "linux")]

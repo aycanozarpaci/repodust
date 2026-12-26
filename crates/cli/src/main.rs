@@ -253,7 +253,7 @@ fn print_caches(found: &[Finding], lang: Lang) {
         let rule = RuleSet::builtin().caches.iter().find(|c| c.id == f.rule);
         let title = rule.map_or(f.rule.as_str(), |r| lang.text(&r.title));
         println!("{:>9}  {}  {title} {}", lang.size(f.size), mark(f.safety, lang), f.label);
-        if let Some(cmd) = rule.and_then(|r| r.official_command(&f.label)) {
+        if let Some(cmd) = &f.official {
             println!("{:23}{cmd}", "");
         }
     }

@@ -41,7 +41,7 @@ impl Lab {
 
     fn git(&self, rel: &str, args: &[&str]) {
         let out = Command::new("git")
-            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false"])
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "core.autocrlf=false", "-c", "commit.gpgsign=false"])
             .args(args)
             .current_dir(self.root.join(rel))
             .output()
@@ -801,6 +801,123 @@ fn a_folder_with_a_disk_mounted_inside_is_not_removed() {
         assert!(out.iter().all(|o| o.status == Status::Refused), "{out:#?}");
     }
     assert_eq!(fs::read_to_string(&data).unwrap(), "important");
+}
+
+// ------------------------------------------------------- what cannot be confirmed is not safe
+
+#[test]
+fn a_folder_name_cannot_slip_a_command_into_the_terminal() {
+    let lab = Lab::new();
+    for (project, env) in [("a", "my-env"), ("b", "env$(calc)"), ("c", "env & calc"), ("d", "-env")] {
+        lab.file(&format!("ws/{project}/requirements.txt"), "");
+        lab.file(&format!("ws/{project}/{env}/pyvenv.cfg"), "version = 3");
+    }
+    let r = lab.scan();
+    let command = |p| finding(project(&r, p), "python.venv").rebuild.as_deref();
+    assert_eq!(command("a"), Some("python -m venv my-env && pip install -r requirements.txt"));
+    assert_eq!([command("b"), command("c"), command("d")], [None; 3]);
+
+    for name in ["Pixel_7", "x;calc", "x`calc`"] {
+        lab.file(&format!("home/.android/avd/{name}.avd/disk.img"), "x");
+    }
+    let found = caches::scan_caches(&lab.env, RuleSet::builtin(), 0, &AtomicBool::new(false));
+    let commands: Vec<_> = found.iter().filter(|f| f.rule == "android-avd").filter_map(|f| f.official.as_deref()).collect();
+    assert_eq!(commands, ["avdmanager delete avd -n Pixel_7"]);
+}
+
+#[test]
+fn a_repository_that_lost_its_index_is_not_trusted() {
+    let lab = Lab::new();
+    for name in ["ws/new", "ws/lost"] {
+        lab.node_app(name);
+        lab.git(name, &["init", "-q"]);
+    }
+    lab.git("ws/lost", &["add", "-A"]);
+    lab.git("ws/lost", &["commit", "-q", "-m", "all of it"]);
+    fs::remove_file(lab.ws().join("lost/.git/index")).unwrap();
+    let r = lab.scan();
+    let f = finding(project(&r, "lost"), "node.modules");
+    assert!(matches!(f.reasons[..], [Reason::GitUnreadable { .. }]), "{f:#?}");
+    // Nothing was ever added here, so having no index is normal.
+    assert_eq!(finding(project(&r, "new"), "node.modules").safety, Safety::Safe);
+}
+
+/// macOS keeps the letters of a name as they were typed, while git records them in composed form.
+#[test]
+fn tracked_files_are_recognised_whatever_form_the_letters_take() {
+    let lab = Lab::new();
+    lab.node_app("ws/repo/cafe\u{301}");
+    lab.node_app("ws/repo/\u{c7}izim");
+    lab.git("ws/repo", &["init", "-q"]);
+    lab.git("ws/repo", &["add", "-A"]);
+    if cfg!(any(windows, target_os = "macos")) {
+        // The same folder for these systems; git still has the old name.
+        fs::rename(lab.ws().join("repo/\u{c7}izim"), lab.ws().join("repo/\u{e7}izim")).unwrap();
+    }
+    let r = lab.scan();
+    let all: Vec<_> = r.projects.iter().flat_map(|p| &p.findings).collect();
+    assert!(all.len() == 2 && all.iter().all(|f| f.safety == Safety::Protected), "{all:#?}");
+}
+
+/// Windows drops a dot at the end, so `web.` would be read as its neighbour `web`, but under a path git does not know.
+#[cfg(windows)]
+#[test]
+fn a_name_that_windows_reads_as_another_folder_is_skipped() {
+    let lab = Lab::new();
+    lab.node_app("ws/repo/web");
+    lab.git("ws/repo", &["init", "-q"]);
+    lab.git("ws/repo", &["add", "-A"]);
+    let twin = format!(r"\\?\{}\repo\web.", lab.ws().display());
+    fs::create_dir(&twin).unwrap();
+    let r = lab.scan();
+    lab.clean(&r, Mode::Permanent);
+    fs::remove_dir(&twin).unwrap();
+    assert!(lab.ws().join("repo/web/node_modules/a/index.js").exists(), "{r:#?}");
+    assert_eq!(r.dirs_denied, 1);
+}
+
+/// The interface cannot show such a name, and the report must still reach it.
+#[cfg(target_os = "linux")]
+#[test]
+fn a_name_that_is_not_text_is_skipped() {
+    use std::os::unix::ffi::OsStrExt;
+    let lab = Lab::new();
+    lab.node_app("ws/web");
+    lab.node_app("ws/x");
+    fs::rename(lab.ws().join("x"), lab.ws().join(std::ffi::OsStr::from_bytes(b"caf\xe9"))).unwrap();
+    let r = lab.scan();
+    assert_eq!((rules_found(&r), r.dirs_denied), (vec!["node.modules"], 1));
+    serde_json::to_string(&r).unwrap();
+}
+
+#[cfg(unix)]
+#[test]
+fn an_environment_with_an_unreadable_folder_is_protected() {
+    use std::os::unix::fs::PermissionsExt;
+    let lab = Lab::new();
+    lab.file("ws/a/requirements.txt", "");
+    lab.file("ws/a/.venv/pyvenv.cfg", "version = 3");
+    lab.file("ws/a/.venv/bin/shop/manage.py", "source");
+    let bin = lab.ws().join("a/.venv/bin");
+    let mode = |m| fs::set_permissions(&bin, fs::Permissions::from_mode(m)).unwrap();
+    mode(0);
+    let readable = fs::read_dir(&bin).is_ok();
+    let r = lab.scan();
+    mode(0o755);
+    // The administrator can read everything; the folder inside is then found the normal way.
+    let path = if readable { "bin/shop" } else { "bin" };
+    let f = finding(project(&r, "a"), "python.venv");
+    assert_eq!((f.safety, &f.reasons[..]), (Safety::Protected, &[Reason::ForeignFiles { path: path.into() }][..]));
+}
+
+/// Old tools write the cache in the system's own encoding, so the source path may not be valid text.
+#[test]
+fn a_cmake_folder_whose_source_cannot_be_read_is_not_a_target() {
+    let lab = Lab::new();
+    let cache = lab.file("ws/a/CMakeCache.txt", "");
+    lab.file("ws/a/source/sub/CMakeLists.txt", "");
+    fs::write(&cache, b"CMAKE_HOME_DIRECTORY:INTERNAL=D:/\xd6zg\xfcr/a/source/sub\n").unwrap();
+    assert_eq!(rules_found(&lab.scan()), Vec::<&str>::new());
 }
 
 /// A junction on Windows, which needs no administrator rights, and a symbolic link elsewhere.

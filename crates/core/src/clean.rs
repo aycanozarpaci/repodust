@@ -266,7 +266,13 @@ fn staging_name(path: &Path) -> OsString {
 
 /// Deletes the contents in parallel and the folder itself last. One stubborn entry does not stop the
 /// others; if anything is left, one of the errors is returned.
+///
+/// The folder may have been replaced since it was checked. Reading a link would list, and then delete,
+/// the contents of the place it points to.
 fn wipe(dir: &Path) -> io::Result<()> {
+    if !fs::symlink_metadata(dir)?.is_dir() {
+        return Err(io::ErrorKind::NotADirectory.into());
+    }
     let entries = fs::read_dir(dir).or_else(|_| {
         make_writable(dir);
         fs::read_dir(dir)
@@ -509,6 +515,21 @@ mod tests {
             cwd: None,
             command: comparable(command),
         }
+    }
+
+    #[test]
+    fn deleting_never_goes_through_a_link() {
+        let tmp = tempfile::tempdir().unwrap();
+        let (real, link) = (tmp.path().join("real"), tmp.path().join("link"));
+        fs::create_dir(&real).unwrap();
+        fs::write(real.join("thesis.txt"), "important").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(&real, &link).unwrap();
+        #[cfg(windows)]
+        std::process::Command::new("cmd").args(["/C", "mklink", "/J"]).arg(&link).arg(&real).output().unwrap();
+        assert!(link.join("thesis.txt").exists(), "could not create the link");
+        assert!(wipe(&link).is_err());
+        assert!(real.join("thesis.txt").exists());
     }
 
     #[test]

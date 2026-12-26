@@ -5,7 +5,7 @@ use crate::guard;
 use crate::listing::{Listing, mtime};
 use crate::measure::{Measure, measure};
 use crate::model::{Finding, Kind, Project, ScanReport, Source, Target, next_id, now_secs};
-use crate::paths::{Env, is_within, simplify};
+use crate::paths::{Env, is_ordinary, is_within, simplify};
 use crate::rules::{Pattern, RuleSet};
 use rayon::prelude::*;
 use serde::Serialize;
@@ -266,6 +266,10 @@ impl Walker<'_> {
             c.newest.fetch_max(listing.newest_file, Ordering::Relaxed);
         }
         for child in &listing.dirs {
+            if !is_ordinary(child) {
+                self.denied.fetch_add(1, Ordering::Relaxed);
+                continue;
+            }
             let path = dir.join(child);
             let name = child.to_string_lossy();
             let excluded = self.exclude.iter().any(|e| is_within(&path, e));
@@ -335,7 +339,7 @@ pub(crate) fn pool() -> rayon::ThreadPool {
     let cores = std::thread::available_parallelism().map_or(4, |n| n.get());
     rayon::ThreadPoolBuilder::new()
         .num_threads((cores * 2).clamp(4, 32))
-        .thread_name(|i| format!("tarama-{i}"))
+        .thread_name(|i| format!("scan-{i}"))
         .build()
         .expect("could not create the thread pool")
 }
@@ -468,6 +472,7 @@ fn build_project(root: PathBuf, mut list: Vec<Candidate>, rules: &RuleSet, min_s
             files: target.files,
             modified,
             rebuild: if verdict.kind == Kind::Dead && rule.alone { None } else { rule.rebuild_command(&c.path, has_file) },
+            official: None,
             keep_dir: false,
             targets: vec![target],
         });

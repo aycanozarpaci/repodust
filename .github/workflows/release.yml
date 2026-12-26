@@ -1,15 +1,13 @@
 name: Release
 
 # Pushing a version tag (v0.1.0) builds everything and attaches it to a draft release.
+# Actions are pinned to a commit, and only the steps that publish something get the token.
 on:
   push:
     tags: ['v*']
 
 permissions:
   contents: write
-
-env:
-  GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
 jobs:
   # Created once up front, so that the parallel builds do not each open a release of their own.
@@ -18,8 +16,11 @@ jobs:
     outputs:
       id: ${{ steps.create.outputs.id }}
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
       - id: create
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           gh release create "$GITHUB_REF_NAME" --draft --verify-tag --title "RepoDust $GITHUB_REF_NAME" --generate-notes
           echo "id=$(gh release view "$GITHUB_REF_NAME" --json databaseId --jq .databaseId)" >> "$GITHUB_OUTPUT"
@@ -38,13 +39,14 @@ jobs:
       run:
         shell: bash
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
         with: { node-version: 24, cache: npm }
       - run: rustup toolchain install stable --profile minimal
       - if: runner.os == 'macOS'
         run: rustup target add aarch64-apple-darwin x86_64-apple-darwin
-      - uses: Swatinem/rust-cache@v2
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2
       - if: runner.os == 'Linux'
         run: |
           sudo apt-get update
@@ -52,7 +54,9 @@ jobs:
       - run: npm ci
 
       - name: Desktop app
-        uses: tauri-apps/tauri-action@v1
+        uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb # v1
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
         with:
           releaseId: ${{ needs.draft.outputs.id }}
           releaseDraft: true
@@ -78,4 +82,9 @@ jobs:
             archive="$archive.tar.gz"
             tar -czf "$archive" -C out .
           fi
-          gh release upload "$GITHUB_REF_NAME" "$archive"
+          echo "ARCHIVE=$archive" >> "$GITHUB_ENV"
+
+      - name: Upload the command line
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "$GITHUB_REF_NAME" "$ARCHIVE"

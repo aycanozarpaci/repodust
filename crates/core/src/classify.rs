@@ -36,15 +36,15 @@ pub struct Verdict {
 
 /// Does git rule this out completely? The same function runs in the scan and right before deleting.
 pub fn git_block(path: &Path, git: &GitState) -> Option<Reason> {
-    if path.join(".git").exists() {
+    if !matches!(path.join(".git").try_exists(), Ok(false)) {
         return Some(Reason::IsRepository);
     }
-    if let GitState::Repo(view) = git
-        && let Some(files @ 1..) = view.tracked_under(path)
-    {
-        return Some(Reason::TrackedByGit { files });
+    let GitState::Repo(view) = git else { return None };
+    match view.tracked_under(path) {
+        Ok(0) => None,
+        Ok(files) => Some(Reason::TrackedByGit { files }),
+        Err(detail) => Some(Reason::GitUnreadable { detail }),
     }
-    None
 }
 
 pub fn classify(rule: &Rule, path: &Path, anchor: &Path, root: &Path, m: &Measure, git: &GitState) -> Verdict {
@@ -108,7 +108,7 @@ pub fn classify(rule: &Rule, path: &Path, anchor: &Path, root: &Path, m: &Measur
     if rule.review.is_some() {
         reasons.push(Reason::RuleNote);
     }
-    if let Some(source) = cmake_source(path).filter(|s| is_gone(s)) {
+    if let Some(source) = cmake_source(path).ok().flatten().filter(|s| is_gone(s)) {
         kind = Kind::Dead;
         reasons.push(Reason::MissingSource { path: source.display().to_string() });
     }

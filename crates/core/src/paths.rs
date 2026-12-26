@@ -2,7 +2,8 @@
 
 use serde::Serialize;
 use std::collections::HashMap;
-use std::path::{Component, Path, PathBuf};
+use std::ffi::OsStr;
+use std::path::{Component, Path, PathBuf, Prefix};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 #[serde(rename_all = "lowercase")]
@@ -79,26 +80,53 @@ impl Env {
     }
 }
 
-/// Drops the Windows `\\?\` prefix where it is not needed, so that paths look plain to the user.
+/// Drops the Windows `\\?\` prefix so that paths look plain to the user. It stays where the plain path would
+/// lead somewhere else: with names that Windows changes, and on disks that have no letter.
 pub fn simplify(path: PathBuf) -> PathBuf {
-    if cfg!(windows)
-        && let Some(s) = path.to_str()
-    {
-        if let Some(rest) = s.strip_prefix(r"\\?\UNC\") {
-            return PathBuf::from(format!(r"\\{rest}"));
-        }
-        if let Some(rest) = s.strip_prefix(r"\\?\") {
-            return PathBuf::from(rest);
-        }
+    let changes = |c: Component| matches!(c, Component::Normal(name) if !is_ordinary(name));
+    if !cfg!(windows) || path.components().any(changes) {
+        return path;
     }
-    path
+    let plain = path.to_str().and_then(|s| match path.components().next()? {
+        Component::Prefix(p) => match p.kind() {
+            Prefix::VerbatimUNC(..) => s.strip_prefix(r"\\?\UNC\").map(|rest| format!(r"\\{rest}")),
+            Prefix::VerbatimDisk(_) => s.strip_prefix(r"\\?\").map(String::from),
+            _ => None,
+        },
+        _ => None,
+    });
+    plain.map_or(path, PathBuf::from)
+}
+
+/// Can this folder be opened and shown under its own name? Windows drops a dot or space at the end and
+/// reads `nul` as a device, so such a path would lead to another place than the one that was listed.
+pub fn is_ordinary(name: &OsStr) -> bool {
+    let Some(name) = name.to_str() else { return false };
+    if !cfg!(windows) {
+        return true;
+    }
+    let stem = name.split('.').next().unwrap_or_default().trim_end().to_ascii_lowercase();
+    let numbered = stem.strip_prefix("com").or(stem.strip_prefix("lpt"));
+    let device = matches!(&stem[..], "con" | "prn" | "aux" | "nul")
+        || numbered.is_some_and(|n| matches!(n, "¹" | "²" | "³") || (n.len() == 1 && n.as_bytes()[0].is_ascii_digit()));
+    !device && !name.ends_with(['.', ' '])
 }
 
 fn normal_parts(path: &Path) -> Vec<String> {
     path.components()
         .filter(|c| !matches!(c, Component::CurDir))
         .map(|c| {
-            let s = c.as_os_str().to_string_lossy();
+            // `\\?\C:` and `C:` are the same disk.
+            let s = match c {
+                Component::Prefix(p) => match p.kind() {
+                    Prefix::VerbatimDisk(d) | Prefix::Disk(d) => format!("{}:", char::from(d)).into(),
+                    Prefix::VerbatimUNC(server, share) => {
+                        format!(r"\\{}\{}", server.to_string_lossy(), share.to_string_lossy()).into()
+                    }
+                    _ => p.as_os_str().to_string_lossy(),
+                },
+                _ => c.as_os_str().to_string_lossy(),
+            };
             // Windows and macOS file systems ignore letter case.
             if cfg!(any(windows, target_os = "macos")) { s.to_lowercase() } else { s.into_owned() }
         })
@@ -260,6 +288,27 @@ pub fn suggested_roots(env: &Env) -> Vec<PathBuf> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(windows)]
+    #[test]
+    fn a_path_is_shortened_only_when_it_still_means_the_same_place() {
+        let short = |p: &str| simplify(p.into()).display().to_string();
+        assert_eq!(short(r"\\?\D:\work\web.old"), r"D:\work\web.old");
+        assert_eq!(short(r"\\?\UNC\nas\code\web"), r"\\nas\code\web");
+        for same in [
+            r"\\?\D:\work\web.",
+            r"\\?\D:\work \web",
+            r"\\?\D:\work\AUX\web",
+            r"\\?\D:\work\com1.d\web",
+            r"\\?\Volume{0c1f2a3b-0000-0000-0000-100000000000}\web",
+            r"D:\work\web",
+        ] {
+            assert_eq!(short(same), same);
+        }
+        assert!(is_within(Path::new(r"\\?\C:\Windows\x."), Path::new(r"c:\windows")));
+        assert!(is_within(Path::new(r"\\?\UNC\nas\code\x."), Path::new(r"\\NAS\code")));
+        assert!(!is_within(Path::new(r"\\?\D:\Windows"), Path::new(r"C:\Windows")));
+    }
 
     #[test]
     fn a_path_on_an_unplugged_disk_is_not_called_deleted() {

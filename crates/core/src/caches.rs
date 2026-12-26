@@ -3,7 +3,7 @@
 use crate::guard;
 use crate::measure::measure;
 use crate::model::{Finding, Reason, Safety, Source, Target, next_id};
-use crate::paths::{Env, Os, is_gone, simplify};
+use crate::paths::{Env, Os, is_gone, is_ordinary, simplify};
 use crate::rules::{CacheRule, Pattern, RuleSet};
 use rayon::prelude::*;
 use std::collections::{BTreeMap, HashSet};
@@ -78,6 +78,7 @@ fn finding(
         kind: rule.kind,
         safety,
         reasons,
+        official: rule.official_command(&label),
         label,
         size: targets.iter().map(|t| t.size).sum(),
         shared: targets.iter().map(|t| t.shared).sum(),
@@ -166,7 +167,7 @@ fn real_subdirs(dir: &Path) -> Vec<PathBuf> {
         .into_iter()
         .flatten()
         .flatten()
-        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()) && is_ordinary(&e.file_name()))
         .map(|e| e.path())
         .collect()
 }

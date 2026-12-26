@@ -62,7 +62,6 @@ struct RuleInfo {
     title: Text,
     note: Option<Text>,
     review: Option<Text>,
-    official: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -81,15 +80,14 @@ struct Bootstrap {
 #[tauri::command(async)]
 fn bootstrap(app: AppHandle, state: State<App>) -> Bootstrap {
     let set = RuleSet::builtin();
-    let projects = set.rules.iter().map(|r| {
-        let info = RuleInfo { title: r.title.clone(), note: r.note.clone(), review: r.review.clone(), official: None };
-        (r.id.clone(), info)
-    });
-    let caches = set.caches.iter().map(|c| {
-        let info =
-            RuleInfo { title: c.title.clone(), note: c.note.clone(), review: c.review.clone(), official: c.official.clone() };
-        (c.id.clone(), info)
-    });
+    let projects = set
+        .rules
+        .iter()
+        .map(|r| (r.id.clone(), RuleInfo { title: r.title.clone(), note: r.note.clone(), review: r.review.clone() }));
+    let caches = set
+        .caches
+        .iter()
+        .map(|c| (c.id.clone(), RuleInfo { title: c.title.clone(), note: c.note.clone(), review: c.review.clone() }));
     Bootstrap {
         version: app.package_info().version.to_string(),
         os: state.env.os,

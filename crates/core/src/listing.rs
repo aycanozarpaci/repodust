@@ -30,10 +30,14 @@ impl Listing {
     pub fn read(dir: &Path) -> io::Result<Self> {
         let mut out = Listing::default();
         for entry in fs::read_dir(dir)? {
-            let Ok(entry) = entry else { continue };
-            let Ok(kind) = entry.file_type() else { continue };
+            // The rules also decide by what is missing, so half a list must not pass for a whole one.
+            let entry = entry?;
             let os_name = entry.file_name();
             let name = os_name.to_string_lossy().into_owned();
+            let Ok(kind) = entry.file_type() else {
+                out.names.push(name);
+                continue;
+            };
             if kind.is_dir() {
                 out.dirs.push(os_name);
             } else if kind.is_file() {

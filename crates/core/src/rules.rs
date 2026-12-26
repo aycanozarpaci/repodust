@@ -5,6 +5,7 @@ use crate::model::{Kind, Text};
 use crate::paths::is_within;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashMap};
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
@@ -114,7 +115,7 @@ pub struct CacheRule {
 impl CacheRule {
     pub fn official_command(&self, label: &str) -> Option<String> {
         // The emulator folder is called `Pixel_7.avd`; the command expects `Pixel_7`.
-        self.official.as_ref().map(|c| c.replace("{label}", label.trim_end_matches(".avd")))
+        fill(self.official.as_ref()?, "{label}", label.trim_end_matches(".avd"))
     }
 
     /// Names of the programs that use this folder.
@@ -126,6 +127,14 @@ impl CacheRule {
             .flat_map(|(_, names)| names.iter().map(String::as_str))
             .collect()
     }
+}
+
+/// Puts a folder name into a command that people copy into their terminal. A shell could run part of a
+/// name such as `env$(...)`, so anything but a plain word gives no command at all.
+fn fill(command: &str, slot: &str, name: &str) -> Option<String> {
+    let plain = |c: char| c.is_alphanumeric() || matches!(c, '.' | '_' | '-');
+    let fits = !name.is_empty() && !name.starts_with('-') && name.chars().all(plain);
+    (fits || !command.contains(slot)).then(|| command.replace(slot, name))
 }
 
 /// An exact name, or a pattern with a single `*`.
@@ -300,24 +309,30 @@ impl Rule {
     fn contains_source(&self, dir: &Path, listing: &Listing) -> bool {
         let Some(mark) = &self.source_mark else { return false };
         listing.dirs.iter().any(|d| dir.join(d).join(mark).exists())
-            || cmake_source(dir).is_some_and(|s| {
-                let real = std::fs::canonicalize(&s).map_or_else(|_| s.clone(), crate::paths::simplify);
-                is_within(&s, dir) || is_within(&real, dir)
-            })
+            || match cmake_source(dir) {
+                Ok(None) => false,
+                Ok(Some(s)) => {
+                    let real = std::fs::canonicalize(&s).map_or_else(|_| s.clone(), crate::paths::simplify);
+                    is_within(&s, dir) || is_within(&real, dir)
+                }
+                // The source is somewhere, but we do not know where.
+                Err(_) => true,
+            }
     }
 
-    /// The first thing in the folder that the tool did not put there. Always empty for rules without a layout.
+    /// The first thing in the folder that the tool did not put there, or a part that could not be looked at.
+    /// Always empty for rules without a layout.
     pub fn foreign_entry(&self, path: &Path) -> Option<PathBuf> {
         if self.layout.is_empty() {
             return None;
         }
-        let listing = Listing::read(path).ok()?;
+        let Ok(listing) = Listing::read(path) else { return Some(path.to_path_buf()) };
         if let Some(name) = listing.names().iter().find(|n| !self.layout.iter().any(|p| p.matches(&n.to_lowercase()))) {
             return Some(path.join(name));
         }
         listing.dirs.iter().filter(|d| self.layout_flat.contains(&d.to_string_lossy().to_lowercase())).find_map(|d| {
             let flat = path.join(d);
-            let inner = Listing::read(&flat).ok()?;
+            let Ok(inner) = Listing::read(&flat) else { return Some(flat) };
             inner.dirs.iter().find(|n| *n != "__pycache__" && *n != "node_modules").map(|n| flat.join(n))
         })
     }
@@ -359,15 +374,19 @@ impl Rule {
     /// Picks the restore command from the lockfiles that were found.
     pub fn rebuild_command(&self, target: &Path, has_file: impl Fn(&str) -> bool) -> Option<String> {
         let name = target.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
-        self.rebuild.iter().find(|r| r.when.as_deref().is_none_or(&has_file)).map(|r| r.run.replace("{name}", &name))
+        self.rebuild.iter().find(|r| r.when.as_deref().is_none_or(&has_file)).and_then(|r| fill(&r.run, "{name}", &name))
     }
 }
 
-/// The source a CMake build folder was made from.
-pub(crate) fn cmake_source(dir: &Path) -> Option<PathBuf> {
-    let cache = std::fs::read_to_string(dir.join("CMakeCache.txt")).ok()?;
-    let source = cache.lines().find_map(|l| l.strip_prefix("CMAKE_HOME_DIRECTORY:INTERNAL="))?.trim();
-    (!source.is_empty()).then(|| PathBuf::from(source))
+/// The source a CMake build folder was made from. An error means that there is one, but it cannot be read.
+pub(crate) fn cmake_source(dir: &Path) -> io::Result<Option<PathBuf>> {
+    let cache = match std::fs::read(dir.join("CMakeCache.txt")) {
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        other => other?,
+    };
+    let line = cache.split(|b| *b == b'\n').find_map(|l| l.strip_prefix(b"CMAKE_HOME_DIRECTORY:INTERNAL="));
+    let source = std::str::from_utf8(line.unwrap_or_default()).map_err(io::Error::other)?.trim();
+    Ok((!source.is_empty()).then(|| PathBuf::from(source)))
 }
 
 fn has_cachedir_signature(dir: &Path) -> bool {

@@ -37,6 +37,7 @@ export interface Finding {
   files: number;
   modified: number | null;
   rebuild: string | null;
+  official: string | null;
   keepDir: boolean;
 }
 
@@ -87,7 +88,6 @@ export interface RuleInfo {
   title: Text;
   note: Text | null;
   review: Text | null;
-  official: string | null;
 }
 
 export interface Bootstrap {

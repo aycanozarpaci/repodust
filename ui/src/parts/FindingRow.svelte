@@ -12,7 +12,6 @@
   const reasons = $derived(
     finding.reasons.map((r) => (r.code === 'ruleNote' ? s.text(rule?.review) : s.t.reason(r))).filter(Boolean),
   );
-  const official = $derived(rule?.official?.replace('{label}', finding.label.replace(/\.avd$/, '')));
   let showAll = $state(false);
 </script>
 
@@ -34,7 +33,7 @@
     {#if finding.rebuild && finding.safety !== 'protected'}
       <p class="muted small">{s.t.restoreWith} <CopyCommand command={finding.rebuild} /></p>
     {/if}
-    {#if official}<p class="muted small">{s.t.officialCommand} <CopyCommand command={official} /></p>{/if}
+    {#if finding.official}<p class="muted small">{s.t.officialCommand} <CopyCommand command={finding.official} /></p>{/if}
     {#if showAll || (finding.source === 'global' && first)}
       <ul class="paths">
         {#each finding.targets as t (t.path)}

@@ -10,7 +10,7 @@ let id = 0;
 function finding(size: number, safety: Safety = 'safe', kind: Kind = 'build'): Finding {
   return {
     id: ++id, source: 'project', rule: 'r', ecosystem: 'node', kind, safety, reasons: [], label: '', targets: [],
-    size, shared: 0, files: 1, modified: null, rebuild: null, keepDir: false,
+    size, shared: 0, files: 1, modified: null, rebuild: null, official: null, keepDir: false,
   };
 }
 

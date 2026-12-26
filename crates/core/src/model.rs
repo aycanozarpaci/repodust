@@ -143,7 +143,10 @@ pub struct Finding {
     pub files: u64,
     /// Time of the newest file inside (Unix seconds).
     pub modified: Option<u64>,
+    /// The command that brings the folder back.
     pub rebuild: Option<String>,
+    /// The tool's own command that does the same cleanup.
+    pub official: Option<String>,
     /// Whether the folder itself is removed or only emptied.
     pub keep_dir: bool,
 }
