@@ -62,6 +62,8 @@ The builds are not signed with a paid certificate, so the system asks once befor
 - **Windows:** SmartScreen shows "Windows protected your PC". Choose *More info*, then *Run anyway*.
 - **macOS:** open the app once, then go to *System Settings → Privacy & Security* and choose *Open Anyway*.
 
+The Linux builds are made on Ubuntu 22.04 and need a glibc at least that new (2.35), so they do not run on Alpine.
+
 > [!NOTE]
 > RepoDust is young. The desktop app has been used and tested on Windows. On macOS and Linux the automated
 > tests of the scanning and deletion code pass, but the desktop app itself has had little real use there.
