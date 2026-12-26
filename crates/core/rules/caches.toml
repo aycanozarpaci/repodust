@@ -1,0 +1,645 @@
+# Machine-wide developer caches.
+#
+#   any / windows / macos / linux   Path templates. Placeholders:
+#       {home}  {cache} (XDG_CACHE_HOME, ~/Library/Caches, %LOCALAPPDATA%)
+#       {local} (%LOCALAPPDATA%)  {roaming} (%APPDATA%)  {config}  {data}
+#       $VARIABLE/sub   Only used when the environment variable is set.
+#       {sub}           Gives one path for every name in the `sub` list.
+#       A part of the path may contain `*`.
+#   env_check   When the path came from an environment variable, one of these must exist inside; keeps a
+#               wrongly set variable from passing off an unrelated folder as a cache.
+#   each        Every subfolder becomes a separate entry (to remove version by version).
+#   hardlinks   Shares packages with projects through hard links; the shared part is not counted as freed.
+#   used_by     Folder name in the path -> programs that use that cache. Not removed while one is running.
+#   official    The official command that does the same. {label} becomes the name of the entry.
+#   review      The reason, when the user must be asked.
+
+# ---------------------------------------------------------------- JavaScript
+
+[[cache]]
+id = "npm"
+ecosystem = "node"
+kind = "cache"
+any = ["$npm_config_cache/_cacache", "{home}/.npm/_cacache"]
+windows = ["{local}/npm-cache/_cacache"]
+official = "npm cache clean --force"
+title = { tr = "npm indirme önbelleği", en = "npm download cache" }
+
+[[cache]]
+id = "npx"
+ecosystem = "node"
+kind = "cache"
+any = ["$npm_config_cache/_npx", "{home}/.npm/_npx"]
+windows = ["{local}/npm-cache/_npx"]
+title = { tr = "npx ile çalıştırılan paketler", en = "Packages run through npx" }
+note = { tr = "Bir sonraki npx komutu paketi yeniden indirir.", en = "The next npx command downloads the package again." }
+
+[[cache]]
+id = "npm-logs"
+ecosystem = "node"
+kind = "cache"
+any = ["{home}/.npm/_logs"]
+windows = ["{local}/npm-cache/_logs"]
+title = { tr = "npm günlükleri", en = "npm logs" }
+
+[[cache]]
+id = "yarn"
+ecosystem = "node"
+kind = "cache"
+any = ["{home}/.yarn/berry/cache"]
+windows = ["{local}/Yarn/Cache"]
+macos = ["{cache}/Yarn"]
+linux = ["{cache}/yarn"]
+official = "yarn cache clean"
+title = { tr = "Yarn önbelleği", en = "Yarn cache" }
+
+[[cache]]
+id = "pnpm-store"
+ecosystem = "node"
+kind = "cache"
+hardlinks = true
+windows = ["{local}/pnpm/store"]
+macos = ["{home}/Library/pnpm/store"]
+linux = ["{data}/pnpm/store"]
+official = "pnpm store prune"
+title = { tr = "pnpm deposu", en = "pnpm store" }
+review = { tr = "Projelerindeki node_modules bu depoya bağlı. Resmi komut yalnızca kullanılmayan paketleri siler, o daha iyi bir seçim.", en = "node_modules in your projects link into this store. The official command removes only unused packages and is the better choice." }
+
+[[cache]]
+id = "pnpm-meta"
+ecosystem = "node"
+kind = "cache"
+windows = ["{local}/pnpm-cache"]
+macos = ["{cache}/pnpm"]
+linux = ["{cache}/pnpm"]
+title = { tr = "pnpm paket bilgileri", en = "pnpm package metadata" }
+
+[[cache]]
+id = "bun"
+ecosystem = "node"
+kind = "cache"
+hardlinks = true
+any = ["{home}/.bun/install/cache"]
+official = "bun pm cache rm"
+title = { tr = "Bun önbelleği", en = "Bun cache" }
+
+[[cache]]
+id = "deno"
+ecosystem = "node"
+kind = "cache"
+windows = ["{local}/deno/npm", "{local}/deno/remote", "{local}/deno/gen"]
+macos = ["{cache}/deno/npm", "{cache}/deno/remote", "{cache}/deno/gen"]
+linux = ["{cache}/deno/npm", "{cache}/deno/remote", "{cache}/deno/gen"]
+title = { tr = "Deno önbelleği", en = "Deno cache" }
+
+[[cache]]
+id = "node-gyp"
+ecosystem = "node"
+kind = "cache"
+windows = ["{local}/node-gyp/Cache"]
+macos = ["{cache}/node-gyp"]
+linux = ["{cache}/node-gyp"]
+title = { tr = "node-gyp başlık dosyaları", en = "node-gyp headers" }
+
+[[cache]]
+id = "electron"
+ecosystem = "node"
+kind = "cache"
+windows = ["{local}/electron/Cache", "{local}/electron-builder/Cache"]
+macos = ["{cache}/electron", "{cache}/electron-builder"]
+linux = ["{cache}/electron", "{cache}/electron-builder"]
+title = { tr = "Electron indirmeleri", en = "Electron downloads" }
+
+[[cache]]
+id = "playwright"
+ecosystem = "node"
+kind = "toolchain"
+each = true
+windows = ["{local}/ms-playwright"]
+macos = ["{cache}/ms-playwright"]
+linux = ["{cache}/ms-playwright"]
+official = "npx playwright install"
+title = { tr = "Playwright tarayıcısı", en = "Playwright browser" }
+review = { tr = "Bu sürümü kullanan testler, tarayıcı yeniden kurulana kadar çalışmaz.", en = "Tests that use this version stop working until the browser is installed again." }
+
+[[cache]]
+id = "puppeteer"
+ecosystem = "node"
+kind = "toolchain"
+any = ["{home}/.cache/puppeteer"]
+title = { tr = "Puppeteer tarayıcıları", en = "Puppeteer browsers" }
+review = { tr = "Betikler, tarayıcı yeniden indirilene kadar çalışmaz.", en = "Scripts stop working until the browser is downloaded again." }
+
+[[cache]]
+id = "cypress"
+ecosystem = "node"
+kind = "toolchain"
+each = true
+windows = ["{local}/Cypress/Cache"]
+macos = ["{cache}/Cypress"]
+linux = ["{cache}/Cypress"]
+official = "npx cypress cache prune"
+title = { tr = "Cypress sürümü", en = "Cypress version" }
+review = { tr = "Bu sürümü kullanan projelerde Cypress yeniden indirilir.", en = "Projects on this version download Cypress again." }
+
+[[cache]]
+id = "typescript"
+ecosystem = "node"
+kind = "cache"
+windows = ["{local}/Microsoft/TypeScript"]
+macos = ["{cache}/typescript"]
+linux = ["{cache}/typescript"]
+title = { tr = "Editörün indirdiği tür tanımları", en = "Type definitions fetched by the editor" }
+
+# ---------------------------------------------------------------- Rust
+
+[[cache]]
+id = "cargo"
+ecosystem = "rust"
+kind = "cache"
+any = [
+  "$CARGO_HOME/registry/cache", "$CARGO_HOME/registry/src", "$CARGO_HOME/git/checkouts", "$CARGO_HOME/git/db",
+  "{home}/.cargo/registry/cache", "{home}/.cargo/registry/src", "{home}/.cargo/git/checkouts", "{home}/.cargo/git/db",
+]
+title = { tr = "Cargo paket önbelleği", en = "Cargo package cache" }
+note = { tr = "Kurduğun araçlara (cargo install) dokunulmaz.", en = "Tools you installed with cargo install are left alone." }
+
+[[cache]]
+id = "rustup-downloads"
+ecosystem = "rust"
+kind = "cache"
+any = ["{home}/.rustup/downloads", "{home}/.rustup/tmp"]
+title = { tr = "rustup indirmeleri", en = "rustup downloads" }
+
+[[cache]]
+id = "sccache"
+ecosystem = "rust"
+kind = "cache"
+windows = ["{local}/Mozilla/sccache/cache"]
+macos = ["{cache}/Mozilla.sccache"]
+linux = ["{cache}/sccache"]
+title = { tr = "sccache derleme önbelleği", en = "sccache build cache" }
+
+# ---------------------------------------------------------------- Python
+
+[[cache]]
+id = "pip"
+ecosystem = "python"
+kind = "cache"
+any = ["$PIP_CACHE_DIR"]
+env_check = ["http", "http-v2", "wheels", "selfcheck"]
+windows = ["{local}/pip/Cache"]
+macos = ["{cache}/pip"]
+linux = ["{cache}/pip"]
+official = "pip cache purge"
+title = { tr = "pip önbelleği", en = "pip cache" }
+
+[[cache]]
+id = "uv"
+ecosystem = "python"
+kind = "cache"
+hardlinks = true
+any = ["$UV_CACHE_DIR"]
+env_check = ["CACHEDIR.TAG"]
+windows = ["{local}/uv/cache"]
+macos = ["{home}/.cache/uv"]
+linux = ["{cache}/uv"]
+official = "uv cache clean"
+title = { tr = "uv önbelleği", en = "uv cache" }
+
+[[cache]]
+id = "poetry"
+ecosystem = "python"
+kind = "cache"
+windows = ["{local}/pypoetry/Cache/cache", "{local}/pypoetry/Cache/artifacts"]
+macos = ["{cache}/pypoetry/cache", "{cache}/pypoetry/artifacts"]
+linux = ["{cache}/pypoetry/cache", "{cache}/pypoetry/artifacts"]
+title = { tr = "Poetry önbelleği", en = "Poetry cache" }
+note = { tr = "Poetry'nin sanal ortamlarına dokunulmaz.", en = "Poetry's virtual environments are left alone." }
+
+[[cache]]
+id = "conda"
+ecosystem = "python"
+kind = "cache"
+any = ["{home}/miniconda3/pkgs", "{home}/anaconda3/pkgs", "{home}/miniforge3/pkgs", "{home}/mambaforge/pkgs"]
+official = "conda clean --all"
+title = { tr = "Conda paket önbelleği", en = "Conda package cache" }
+review = { tr = "Ortamların bazıları bu klasöre bağlantı verebilir. Resmi komutu kullanmak daha güvenli.", en = "Some environments may link into this folder. The official command is safer." }
+
+[[cache]]
+id = "huggingface"
+ecosystem = "python"
+kind = "toolchain"
+each = true
+any = ["{home}/.cache/huggingface/hub"]
+title = { tr = "Hugging Face modeli", en = "Hugging Face model" }
+review = { tr = "Model yeniden kullanılacaksa baştan indirilir.", en = "The model is downloaded again if you use it later." }
+
+[[cache]]
+id = "torch"
+ecosystem = "python"
+kind = "toolchain"
+any = ["{home}/.cache/torch/hub"]
+title = { tr = "PyTorch hazır modelleri", en = "PyTorch pretrained models" }
+review = { tr = "Kendi kaydettiğin ağırlıklar da burada olabilir.", en = "Weights you saved yourself may also be here." }
+
+# ---------------------------------------------------------------- Java / Kotlin / Android
+
+[[cache]]
+id = "gradle-caches"
+ecosystem = "jvm"
+kind = "cache"
+any = ["$GRADLE_USER_HOME/caches", "{home}/.gradle/caches"]
+title = { tr = "Gradle önbelleği", en = "Gradle cache" }
+note = { tr = "İlk derlemede bağımlılıklar yeniden indirilir. Önce Gradle'ı durdur: gradle --stop", en = "Dependencies are downloaded again on the first build. Stop Gradle first: gradle --stop" }
+
+[[cache]]
+id = "gradle-dists"
+ecosystem = "jvm"
+kind = "toolchain"
+each = true
+any = ["$GRADLE_USER_HOME/wrapper/dists", "{home}/.gradle/wrapper/dists"]
+title = { tr = "Gradle sürümü", en = "Gradle version" }
+note = { tr = "Bu sürümü isteyen proje açılınca kendiliğinden iner.", en = "Downloaded automatically when a project asks for it." }
+
+[[cache]]
+id = "gradle-daemon"
+ecosystem = "jvm"
+kind = "cache"
+any = ["$GRADLE_USER_HOME/daemon", "{home}/.gradle/daemon"]
+title = { tr = "Gradle günlükleri", en = "Gradle daemon logs" }
+
+[[cache]]
+id = "maven"
+ecosystem = "jvm"
+kind = "cache"
+any = ["{home}/.m2/repository"]
+title = { tr = "Maven deposu", en = "Maven repository" }
+review = { tr = "mvn install ile kendi kurduğun paketler de burada; onlar internetten geri gelmez.", en = "Packages you installed yourself with mvn install are here too, and those cannot be downloaded again." }
+
+[[cache]]
+id = "coursier"
+ecosystem = "jvm"
+kind = "cache"
+any = ["{home}/.ivy2/cache", "{home}/.sbt/boot"]
+# The `jvm` and `arc` folders next to it hold installed Java versions and tools.
+windows = ["{local}/Coursier/cache/v1"]
+macos = ["{cache}/Coursier/v1"]
+linux = ["{cache}/coursier/v1"]
+title = { tr = "Scala paket önbelleği", en = "Scala package cache" }
+
+[[cache]]
+id = "konan"
+ecosystem = "jvm"
+kind = "toolchain"
+each = true
+any = ["{home}/.konan"]
+title = { tr = "Kotlin/Native araçları", en = "Kotlin/Native tools" }
+review = { tr = "Kotlin Multiplatform projeleri bunu yeniden indirir.", en = "Kotlin Multiplatform projects download this again." }
+
+[[cache]]
+id = "android-cache"
+ecosystem = "android"
+kind = "cache"
+any = ["{home}/.android/cache", "{home}/.android/build-cache", "$ANDROID_HOME/.temp"]
+windows = ["{local}/Android/Sdk/.temp"]
+macos = ["{home}/Library/Android/sdk/.temp"]
+linux = ["{home}/Android/Sdk/.temp"]
+title = { tr = "Android SDK geçici dosyaları", en = "Android SDK temporary files" }
+
+[[cache]]
+id = "android-ndk"
+ecosystem = "android"
+kind = "toolchain"
+each = true
+any = ["$ANDROID_HOME/ndk"]
+windows = ["{local}/Android/Sdk/ndk"]
+macos = ["{home}/Library/Android/sdk/ndk"]
+linux = ["{home}/Android/Sdk/ndk"]
+official = "sdkmanager --uninstall \"ndk;{label}\""
+title = { tr = "Android NDK sürümü", en = "Android NDK version" }
+review = { tr = "Bu sürümü isteyen proje varsa yeniden kurulması gerekir.", en = "Projects that need this version require it to be installed again." }
+
+[[cache]]
+id = "android-avd"
+ecosystem = "android"
+kind = "toolchain"
+each = true
+any = ["{home}/.android/avd"]
+official = "avdmanager delete avd -n {label}"
+title = { tr = "Android emülatörü", en = "Android emulator" }
+review = { tr = "Emülatördeki uygulamalar ve veriler de gider, geri gelmez.", en = "Apps and data inside the emulator go too and cannot be restored." }
+
+# ---------------------------------------------------------------- iOS / macOS
+
+[[cache]]
+id = "xcode-derived"
+ecosystem = "apple"
+kind = "build"
+each = true
+macos = ["{home}/Library/Developer/Xcode/DerivedData"]
+title = { tr = "Xcode derleme verisi", en = "Xcode derived data" }
+
+[[cache]]
+id = "xcode-device-support"
+ecosystem = "apple"
+kind = "toolchain"
+each = true
+macos = ["{home}/Library/Developer/Xcode/iOS DeviceSupport", "{home}/Library/Developer/Xcode/watchOS DeviceSupport", "{home}/Library/Developer/Xcode/tvOS DeviceSupport"]
+title = { tr = "Cihaz hata ayıklama sembolleri", en = "Device debugging symbols" }
+note = { tr = "O sürümdeki cihazı bağlayınca yeniden kopyalanır.", en = "Copied again when you connect a device on that version." }
+
+[[cache]]
+id = "xcode-archives"
+ecosystem = "apple"
+kind = "build"
+each = true
+macos = ["{home}/Library/Developer/Xcode/Archives"]
+title = { tr = "Xcode arşivi", en = "Xcode archive" }
+review = { tr = "Yayınladığın sürümlerin çökme raporlarını okumak için gereken dSYM dosyaları burada. Geri gelmez.", en = "Holds the dSYM files needed to read crash reports from released versions. Cannot be restored." }
+
+[[cache]]
+id = "simulator-caches"
+ecosystem = "apple"
+kind = "cache"
+macos = ["{home}/Library/Developer/CoreSimulator/Caches"]
+title = { tr = "Simülatör önbelleği", en = "Simulator cache" }
+
+[[cache]]
+id = "cocoapods"
+ecosystem = "apple"
+kind = "cache"
+# Other folders under `repos` may be private company repositories.
+macos = ["{cache}/CocoaPods", "{home}/.cocoapods/repos/trunk"]
+official = "pod cache clean --all"
+title = { tr = "CocoaPods önbelleği", en = "CocoaPods cache" }
+
+[[cache]]
+id = "swiftpm"
+ecosystem = "apple"
+kind = "cache"
+macos = ["{cache}/org.swift.swiftpm", "{cache}/org.carthage.CarthageKit"]
+title = { tr = "Swift paket önbelleği", en = "Swift package cache" }
+
+[[cache]]
+id = "homebrew"
+ecosystem = "apple"
+kind = "cache"
+macos = ["{cache}/Homebrew"]
+linux = ["{cache}/Homebrew"]
+official = "brew cleanup -s"
+title = { tr = "Homebrew indirmeleri", en = "Homebrew downloads" }
+
+# ---------------------------------------------------------------- Flutter, .NET, Go, PHP, Ruby
+
+[[cache]]
+id = "pub"
+ecosystem = "flutter"
+kind = "cache"
+any = ["$PUB_CACHE/hosted", "$PUB_CACHE/git", "{home}/.pub-cache/hosted", "{home}/.pub-cache/git"]
+windows = ["{local}/Pub/Cache/hosted", "{local}/Pub/Cache/git"]
+official = "dart pub cache clean"
+title = { tr = "Dart / Flutter paketleri", en = "Dart / Flutter packages" }
+review = { tr = "Global kurulan araçlar (dart pub global) yeniden etkinleştirilene kadar çalışmaz.", en = "Globally activated tools (dart pub global) stop working until you activate them again." }
+
+[[cache]]
+id = "nuget"
+ecosystem = "dotnet"
+kind = "cache"
+any = ["{home}/.nuget/packages"]
+official = "dotnet nuget locals global-packages --clear"
+title = { tr = "NuGet paketleri", en = "NuGet packages" }
+note = { tr = "Sonraki dotnet restore yeniden indirir.", en = "Downloaded again by the next dotnet restore." }
+
+[[cache]]
+id = "nuget-http"
+ecosystem = "dotnet"
+kind = "cache"
+windows = ["{local}/NuGet/v3-cache"]
+macos = ["{home}/.local/share/NuGet/http-cache", "{home}/.local/share/NuGet/v3-cache"]
+linux = ["{data}/NuGet/http-cache", "{data}/NuGet/v3-cache"]
+official = "dotnet nuget locals http-cache --clear"
+title = { tr = "NuGet indirme önbelleği", en = "NuGet download cache" }
+
+[[cache]]
+id = "go-build"
+ecosystem = "go"
+kind = "cache"
+any = ["$GOCACHE"]
+env_check = ["trim.txt", "README"]
+windows = ["{local}/go-build"]
+macos = ["{cache}/go-build"]
+linux = ["{cache}/go-build"]
+official = "go clean -cache"
+title = { tr = "Go derleme önbelleği", en = "Go build cache" }
+
+[[cache]]
+id = "go-mod"
+ecosystem = "go"
+kind = "cache"
+any = ["$GOPATH/pkg/mod", "{home}/go/pkg/mod"]
+official = "go clean -modcache"
+title = { tr = "Go modül önbelleği", en = "Go module cache" }
+
+[[cache]]
+id = "composer"
+ecosystem = "php"
+kind = "cache"
+any = ["{home}/.composer/cache"]
+sub = ["files", "repo", "vcs"]
+windows = ["{local}/Composer/{sub}"]
+macos = ["{cache}/composer"]
+linux = ["{cache}/composer"]
+official = "composer clear-cache"
+title = { tr = "Composer önbelleği", en = "Composer cache" }
+
+[[cache]]
+id = "bundler"
+ecosystem = "ruby"
+kind = "cache"
+any = ["{home}/.bundle/cache"]
+title = { tr = "Bundler önbelleği", en = "Bundler cache" }
+
+[[cache]]
+id = "hex"
+ecosystem = "elixir"
+kind = "cache"
+any = ["{home}/.hex/packages"]
+title = { tr = "Hex paket önbelleği", en = "Hex package cache" }
+
+[[cache]]
+id = "cabal"
+ecosystem = "functional"
+kind = "cache"
+any = ["{home}/.cabal/packages"]
+title = { tr = "Cabal indirmeleri", en = "Cabal downloads" }
+
+[[cache]]
+id = "zig"
+ecosystem = "zig"
+kind = "cache"
+windows = ["{local}/zig"]
+macos = ["{home}/.cache/zig"]
+linux = ["{cache}/zig"]
+title = { tr = "Zig önbelleği", en = "Zig cache" }
+
+# ---------------------------------------------------------------- C / C++
+
+[[cache]]
+id = "ccache"
+ecosystem = "cpp"
+kind = "cache"
+# ccache.conf lives in the same folder.
+sub = ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "a", "b", "c", "d", "e", "f", "tmp"]
+windows = ["{local}/ccache/{sub}"]
+macos = ["{cache}/ccache/{sub}"]
+linux = ["{cache}/ccache/{sub}"]
+official = "ccache --clear"
+title = { tr = "ccache derleme önbelleği", en = "ccache build cache" }
+
+[[cache]]
+id = "vcpkg"
+ecosystem = "cpp"
+kind = "cache"
+windows = ["{local}/vcpkg/archives", "{local}/vcpkg/downloads"]
+macos = ["{home}/.cache/vcpkg/archives"]
+linux = ["{cache}/vcpkg/archives"]
+title = { tr = "vcpkg ikili önbelleği", en = "vcpkg binary cache" }
+
+[[cache]]
+id = "conan"
+ecosystem = "cpp"
+kind = "cache"
+any = ["{home}/.conan2/p", "{home}/.conan/data"]
+official = "conan remove \"*\" --confirm"
+title = { tr = "Conan paketleri", en = "Conan packages" }
+review = { tr = "Kendi oluşturduğun yerel paketler de burada olabilir.", en = "Packages you created locally may also be here." }
+
+[[cache]]
+id = "bazel"
+ecosystem = "cpp"
+kind = "cache"
+linux = ["{cache}/bazel"]
+official = "bazel clean --expunge"
+title = { tr = "Bazel çıktıları", en = "Bazel outputs" }
+
+# ---------------------------------------------------------------- Game engines
+
+[[cache]]
+id = "unity-cache"
+ecosystem = "unity"
+kind = "cache"
+windows = ["{local}/Unity/cache", "{home}/AppData/LocalLow/Unity/Caches"]
+macos = ["{home}/Library/Unity/cache"]
+linux = ["{config}/unity3d/cache"]
+title = { tr = "Unity paket önbelleği", en = "Unity package cache" }
+
+[[cache]]
+id = "unity-assets"
+ecosystem = "unity"
+kind = "cache"
+each = true
+windows = ["{roaming}/Unity/Asset Store-5.x"]
+macos = ["{home}/Library/Unity/Asset Store-5.x"]
+linux = ["{data}/unity3d/Asset Store-5.x"]
+title = { tr = "Asset Store indirmesi", en = "Asset Store download" }
+review = { tr = "Mağazadan kaldırılmış bir paketse yeniden indirilemeyebilir.", en = "If the package was pulled from the store, it may not be downloadable again." }
+
+[[cache]]
+id = "unreal-ddc"
+ecosystem = "unreal"
+kind = "cache"
+windows = ["{local}/UnrealEngine/Common/DerivedDataCache"]
+macos = ["{home}/Library/Application Support/Epic/UnrealEngine/Common/DerivedDataCache"]
+linux = ["{config}/Epic/UnrealEngine/Common/DerivedDataCache"]
+title = { tr = "Unreal türetilmiş veri önbelleği", en = "Unreal derived data cache" }
+note = { tr = "Projeler ilk açılışta gölgelendiricileri yeniden derler.", en = "Projects recompile shaders the first time you open them." }
+
+[[cache]]
+id = "godot"
+ecosystem = "godot"
+kind = "cache"
+windows = ["{local}/Godot"]
+macos = ["{cache}/Godot"]
+linux = ["{cache}/godot"]
+title = { tr = "Godot önbelleği", en = "Godot cache" }
+
+[[cache]]
+id = "godot-templates"
+ecosystem = "godot"
+kind = "toolchain"
+each = true
+windows = ["{roaming}/Godot/export_templates"]
+macos = ["{home}/Library/Application Support/Godot/export_templates"]
+linux = ["{data}/godot/export_templates"]
+title = { tr = "Godot dışa aktarma şablonu", en = "Godot export template" }
+review = { tr = "Bu sürümle dışa aktarmak için yeniden indirmen gerekir.", en = "You need to download it again to export with this version." }
+
+# ---------------------------------------------------------------- Editors
+
+[[cache]]
+id = "vscode"
+ecosystem = "editor"
+kind = "cache"
+windows = ["{roaming}/Code/{sub}", "{roaming}/Code - Insiders/{sub}", "{roaming}/VSCodium/{sub}", "{roaming}/Cursor/{sub}", "{roaming}/Windsurf/{sub}"]
+macos = ["{home}/Library/Application Support/Code/{sub}", "{home}/Library/Application Support/Code - Insiders/{sub}", "{home}/Library/Application Support/VSCodium/{sub}", "{home}/Library/Application Support/Cursor/{sub}", "{home}/Library/Application Support/Windsurf/{sub}"]
+linux = ["{config}/Code/{sub}", "{config}/Code - Insiders/{sub}", "{config}/VSCodium/{sub}", "{config}/Cursor/{sub}", "{config}/Windsurf/{sub}"]
+sub = ["Cache", "CachedData", "CachedExtensionVSIXs", "Code Cache", "GPUCache", "logs"]
+used_by = { "Code" = ["code"], "Code - Insiders" = ["code - insiders", "code-insiders"], "VSCodium" = ["vscodium", "codium"], "Cursor" = ["cursor"], "Windsurf" = ["windsurf"] }
+title = { tr = "VS Code ve türevlerinin önbelleği", en = "VS Code family cache" }
+note = { tr = "Ayarlara, eklentilere ve sohbet geçmişine dokunulmaz. Açık olan editörün önbelleği atlanır.", en = "Settings, extensions and chat history are left alone. The cache of an editor that is open is skipped." }
+
+[[cache]]
+id = "jetbrains"
+ecosystem = "editor"
+kind = "cache"
+# The `caches` folder is not listed because it can also hold local history.
+sub = ["index", "log"]
+windows = ["{local}/JetBrains/*/{sub}", "{local}/Google/AndroidStudio*/{sub}"]
+macos = ["{cache}/JetBrains/*/{sub}", "{cache}/Google/AndroidStudio*/{sub}"]
+linux = ["{cache}/JetBrains/*/{sub}", "{cache}/Google/AndroidStudio*/{sub}"]
+title = { tr = "JetBrains ve Android Studio dizinleri", en = "JetBrains and Android Studio indexes" }
+note = { tr = "Projeler ilk açılışta yeniden dizinlenir. Yerel geçmişe (Local History) dokunulmaz, açık olan IDE atlanır.", en = "Projects are reindexed on first open. Local History is left alone, and an IDE that is open is skipped." }
+
+[cache.used_by]
+"IntelliJIdea*" = ["idea"]
+"IdeaIC*" = ["idea"]
+"PyCharm*" = ["pycharm"]
+"WebStorm*" = ["webstorm"]
+"PhpStorm*" = ["phpstorm"]
+"GoLand*" = ["goland"]
+"CLion*" = ["clion"]
+"Rider*" = ["rider"]
+"RubyMine*" = ["rubymine"]
+"RustRover*" = ["rustrover"]
+"DataGrip*" = ["datagrip"]
+"DataSpell*" = ["dataspell"]
+"AndroidStudio*" = ["studio"]
+
+[[cache]]
+id = "workspace-orphans"
+ecosystem = "editor"
+kind = "dead"
+detector = "orphan-workspaces"
+windows = ["{roaming}/Code/User/workspaceStorage", "{roaming}/Code - Insiders/User/workspaceStorage", "{roaming}/VSCodium/User/workspaceStorage", "{roaming}/Cursor/User/workspaceStorage", "{roaming}/Windsurf/User/workspaceStorage"]
+macos = ["{home}/Library/Application Support/Code/User/workspaceStorage", "{home}/Library/Application Support/VSCodium/User/workspaceStorage", "{home}/Library/Application Support/Cursor/User/workspaceStorage", "{home}/Library/Application Support/Windsurf/User/workspaceStorage"]
+linux = ["{config}/Code/User/workspaceStorage", "{config}/VSCodium/User/workspaceStorage", "{config}/Cursor/User/workspaceStorage", "{config}/Windsurf/User/workspaceStorage"]
+title = { tr = "Silinmiş projelerin editör verisi", en = "Editor data of deleted projects" }
+review = { tr = "Klasörü artık olmayan projelere ait. Yapay zekâ sohbet geçmişi de içinde olabilir.", en = "Belongs to projects whose folder no longer exists. May include AI chat history." }
+
+# ---------------------------------------------------------------- Infrastructure
+
+[[cache]]
+id = "terraform-plugins"
+ecosystem = "infra"
+kind = "cache"
+any = ["$TF_PLUGIN_CACHE_DIR", "{home}/.terraform.d/plugin-cache"]
+env_check = ["registry.terraform.io", "registry.opentofu.org"]
+title = { tr = "Terraform eklenti önbelleği", en = "Terraform plugin cache" }
+
+[[cache]]
+id = "minikube"
+ecosystem = "infra"
+kind = "cache"
+any = ["{home}/.minikube/cache"]
+title = { tr = "Minikube imaj önbelleği", en = "Minikube image cache" }

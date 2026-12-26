@@ -1,0 +1,30 @@
+name: Support another tool
+description: Leftovers or a cache that RepoDust does not know yet
+labels: [rule]
+body:
+  - type: input
+    id: tool
+    attributes:
+      label: Tool
+      placeholder: "Bazel"
+    validations:
+      required: true
+  - type: textarea
+    id: folders
+    attributes:
+      label: Folders it leaves behind
+      description: Path on each operating system you know, and the rough size
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: How to recognise it
+      description: A file next to the folder or inside it that proves the tool made it
+    validations:
+      required: true
+  - type: input
+    id: rebuild
+    attributes:
+      label: How to get it back
+      placeholder: "bazel build //..."

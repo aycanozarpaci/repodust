@@ -1,0 +1,749 @@
+# Rules for leftovers inside projects.
+#
+# A folder is never treated as a leftover because of its name alone; evidence is required next to it or inside.
+#
+#   dirs           Target paths relative to the folder holding the evidence. Single names may contain one `*`.
+#   self_any       Instead of `dirs`: the folder is a target when it contains one of these itself.
+#   self_none      Not a target when the folder contains one of these (e.g. an in-source CMake build).
+#   layout         Names the tool puts in the folder. When set, a folder with anything else in it is protected.
+#   layout_flat    Entries of `layout` that should have no subfolders.
+#   source_mark    A subfolder with this file means the folder is the source itself, not build output.
+#   usual_names    A folder whose name contains none of these is treated like `generic`.
+#   beside_any/all/none   Names looked for next to the target (in the evidence folder).
+#   inside_any     At least one of these relative paths must exist inside the target.
+#   generic        The name is very common (dist, build...). "Look first" unless git ignores it.
+#   lockfiles      Without any of these the same versions may not come back, so it is "look first".
+#   needs_project  Only applies inside a project.
+#   nested_git_ok  The tool itself downloads git repositories into it, so a .git inside is no warning sign.
+#   hardlinks      Uses hard links; the space to be freed is measured by counting them.
+#   holds_data     A cache that is still searched for app data (build output always is).
+#   busy_if        The project is open in a tool when this file exists in the evidence folder.
+#   review         The reason, when the user must always be asked.
+#   rebuild        The restore command. The row whose `when` file exists in the project is used.
+
+# ---------------------------------------------------------------- Ecosystems
+
+[[ecosystem]]
+id = "node"
+name = "JavaScript"
+[[ecosystem]]
+id = "rust"
+name = "Rust"
+[[ecosystem]]
+id = "python"
+name = "Python"
+[[ecosystem]]
+id = "jvm"
+name = "Java / Kotlin"
+[[ecosystem]]
+id = "android"
+name = "Android"
+[[ecosystem]]
+id = "apple"
+name = "iOS / macOS"
+[[ecosystem]]
+id = "flutter"
+name = "Flutter"
+[[ecosystem]]
+id = "dotnet"
+name = ".NET"
+[[ecosystem]]
+id = "cpp"
+name = "C / C++"
+[[ecosystem]]
+id = "go"
+name = "Go"
+[[ecosystem]]
+id = "php"
+name = "PHP"
+[[ecosystem]]
+id = "ruby"
+name = "Ruby"
+[[ecosystem]]
+id = "elixir"
+name = "Elixir"
+[[ecosystem]]
+id = "functional"
+name = "Haskell / OCaml / Elm"
+[[ecosystem]]
+id = "zig"
+name = "Zig"
+[[ecosystem]]
+id = "unity"
+name = "Unity"
+[[ecosystem]]
+id = "unreal"
+name = "Unreal Engine"
+[[ecosystem]]
+id = "godot"
+name = "Godot"
+[[ecosystem]]
+id = "game"
+name = "Cocos / Defold"
+[[ecosystem]]
+id = "infra"
+name = { tr = "Altyapı", en = "Infrastructure" }
+[[ecosystem]]
+id = "editor"
+name = { tr = "Editör", en = "Editor" }
+[[ecosystem]]
+id = "other"
+name = { tr = "Diğer", en = "Other" }
+
+# ---------------------------------------------------------------- Interrupted cleanups
+
+[[rule]]
+id = "leftover"
+ecosystem = "other"
+kind = "dead"
+dirs = [".repodust-*"]
+title = { tr = "Yarım kalmış temizlik", en = "Interrupted cleanup" }
+note = { tr = "Önceki bir temizlik yarıda kesilmiş. İçindekilerin silinmesi zaten onaylanmıştı.", en = "An earlier cleanup was cut short. Its contents were already approved for removal." }
+
+# ---------------------------------------------------------------- JavaScript
+
+[[rule]]
+id = "node.modules"
+ecosystem = "node"
+kind = "dependencies"
+dirs = ["node_modules"]
+beside_any = ["package.json"]
+beside_none = ["node.exe"]
+hardlinks = true
+lockfiles = ["package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml", "bun.lock", "bun.lockb"]
+title = { tr = "npm paketleri", en = "npm packages" }
+note = { tr = "Kilit dosyasındaki sürümler yeniden indirilir.", en = "The versions in your lockfile are downloaded again." }
+rebuild = [
+  { when = "pnpm-lock.yaml", run = "pnpm install" },
+  { when = "yarn.lock", run = "yarn install" },
+  { when = "bun.lock", run = "bun install" },
+  { when = "bun.lockb", run = "bun install" },
+  { when = "package-lock.json", run = "npm ci" },
+  { run = "npm install" },
+]
+
+[[rule]]
+id = "node.orphan"
+ecosystem = "node"
+kind = "dead"
+dirs = ["node_modules"]
+beside_none = ["package.json", "node.exe"]
+alone = true
+hardlinks = true
+title = { tr = "Sahipsiz node_modules", en = "Orphaned node_modules" }
+note = { tr = "Klasörde node_modules dışında hiçbir şey kalmamış; onu kullanan proje artık yok.", en = "Nothing but node_modules is left in this folder; the project that used it is gone." }
+
+[[rule]]
+id = "node.bower"
+ecosystem = "node"
+kind = "dependencies"
+dirs = ["bower_components"]
+beside_any = ["bower.json"]
+title = { tr = "Bower paketleri", en = "Bower packages" }
+rebuild = [{ run = "bower install" }]
+
+[[rule]]
+id = "node.yarn"
+ecosystem = "node"
+kind = "dependencies"
+dirs = [".yarn/cache", ".yarn/unplugged"]
+beside_any = [".yarnrc.yml"]
+lockfiles = ["yarn.lock"]
+title = { tr = "Yarn paket önbelleği", en = "Yarn package cache" }
+rebuild = [{ run = "yarn install" }]
+
+[[rule]]
+id = "node.framework"
+ecosystem = "node"
+kind = "build"
+dirs = [".next", ".nuxt", ".output", ".svelte-kit", ".astro", ".docusaurus", ".angular/cache", ".vercel/output", ".expo", ".solid", ".vinxi"]
+beside_any = ["package.json"]
+title = { tr = "Çatı derleme çıktısı", en = "Framework build output" }
+note = { tr = "Geliştirme sunucusu ya da derleme çalışınca yeniden oluşur.", en = "Recreated the next time the dev server or a build runs." }
+rebuild = [{ run = "npm run build" }]
+
+[[rule]]
+id = "node.tool-cache"
+ecosystem = "node"
+kind = "cache"
+dirs = [".turbo", ".parcel-cache", ".vite", ".nx/cache", ".rollup.cache", ".rpt2_cache", ".swc", ".sass-cache", ".nyc_output", ".webpack"]
+beside_any = ["package.json"]
+title = { tr = "Derleme aracı önbelleği", en = "Build tool cache" }
+note = { tr = "İlk derleme biraz daha uzun sürer.", en = "The first build afterwards takes a little longer." }
+
+[[rule]]
+id = "node.cache"
+ecosystem = "node"
+kind = "cache"
+dirs = [".cache"]
+beside_any = ["package.json"]
+generic = true
+title = { tr = "Araç önbelleği", en = "Tool cache" }
+
+[[rule]]
+id = "node.output"
+ecosystem = "node"
+kind = "build"
+dirs = ["dist", "build", "out", "storybook-static", "coverage"]
+beside_any = ["package.json"]
+generic = true
+title = { tr = "Derleme çıktısı", en = "Build output" }
+rebuild = [{ run = "npm run build" }]
+
+# ---------------------------------------------------------------- Rust
+
+[[rule]]
+id = "rust.target"
+ecosystem = "rust"
+kind = "build"
+dirs = ["target"]
+beside_any = ["Cargo.toml"]
+inside_any = [".rustc_info.json", "CACHEDIR.TAG"]
+hardlinks = true
+title = { tr = "Cargo derleme klasörü", en = "Cargo build folder" }
+note = { tr = "Sonraki derleme sıfırdan başlar.", en = "The next build starts from scratch." }
+rebuild = [{ run = "cargo build" }]
+
+# ---------------------------------------------------------------- Python
+
+[[rule]]
+id = "python.venv"
+ecosystem = "python"
+kind = "dependencies"
+self_any = ["pyvenv.cfg"]
+# After `python -m venv .` the folder is the project itself.
+self_none = [".git", "*.py", "*.ipynb", "requirements*", "pyproject.toml", "Pipfile", "package.json"]
+# `src` is left out on purpose: pip downloads the source of editable packages there.
+layout = [
+  "pyvenv.cfg", "bin", "scripts", "lib", "lib64", "libs", "include", "share", "man", "doc", "etc", "local", "tcl",
+  ".gitignore", "cachedir.tag", ".lock", ".project", "pip-selfcheck.json", "activate*", "deactivate*",
+  "preactivate", "postactivate", "predeactivate", "postdeactivate", "get_env_details", "__pycache__",
+  ".ds_store", "thumbs.db", "desktop.ini",
+]
+layout_flat = ["bin", "scripts"]
+hardlinks = true
+lockfiles = ["requirements.txt", "requirements-dev.txt", "requirements", "pyproject.toml", "Pipfile", "Pipfile.lock", "poetry.lock", "uv.lock", "pdm.lock", "setup.py", "setup.cfg", "environment.yml"]
+title = { tr = "Python sanal ortamı", en = "Python virtual environment" }
+note = { tr = "Paket listesinden yeniden kurulur. Elle kurduğun ek paketler geri gelmez.", en = "Reinstalled from your package list. Extra packages you added by hand do not come back." }
+rebuild = [
+  { when = "uv.lock", run = "uv sync" },
+  { when = "poetry.lock", run = "poetry install" },
+  { when = "pdm.lock", run = "pdm install" },
+  { when = "Pipfile", run = "pipenv install" },
+  { when = "requirements.txt", run = "python -m venv {name} && pip install -r requirements.txt" },
+  { when = "pyproject.toml", run = "python -m venv {name} && pip install -e ." },
+]
+
+[[rule]]
+id = "python.bytecode"
+ecosystem = "python"
+kind = "cache"
+dirs = ["__pycache__"]
+needs_project = true
+title = { tr = "Python bayt kodu", en = "Python bytecode" }
+note = { tr = "Dosyalar içe aktarılınca kendiliğinden oluşur.", en = "Recreated automatically on import." }
+
+[[rule]]
+id = "python.tool-cache"
+ecosystem = "python"
+kind = "cache"
+dirs = [".pytest_cache", ".mypy_cache", ".ruff_cache", ".pytype", ".hypothesis"]
+needs_project = true
+title = { tr = "Test ve denetim önbelleği", en = "Test and lint cache" }
+
+[[rule]]
+id = "python.tox"
+ecosystem = "python"
+kind = "dependencies"
+dirs = [".tox", ".nox"]
+beside_any = ["tox.ini", "noxfile.py", "pyproject.toml", "setup.cfg", "setup.py"]
+title = { tr = "Test ortamları", en = "Test environments" }
+rebuild = [
+  { when = "noxfile.py", run = "nox" },
+  { run = "tox" },
+]
+
+[[rule]]
+id = "python.output"
+ecosystem = "python"
+kind = "build"
+dirs = ["build", "dist", "htmlcov"]
+beside_any = ["setup.py", "pyproject.toml", "setup.cfg"]
+generic = true
+title = { tr = "Paketleme çıktısı", en = "Packaging output" }
+rebuild = [{ run = "python -m build" }]
+
+# ---------------------------------------------------------------- Java / Kotlin / Android
+
+[[rule]]
+id = "android.native"
+ecosystem = "android"
+kind = "build"
+dirs = [".cxx", ".externalNativeBuild"]
+beside_any = ["build.gradle", "build.gradle.kts"]
+nested_git_ok = true
+title = { tr = "Android NDK derlemesi", en = "Android NDK build" }
+rebuild = [{ run = "./gradlew assembleDebug" }]
+
+[[rule]]
+id = "android.build"
+ecosystem = "android"
+kind = "build"
+dirs = ["build"]
+beside_any = ["build.gradle", "build.gradle.kts"]
+inside_any = ["intermediates", "outputs/apk", "outputs/aar", "outputs/bundle"]
+title = { tr = "Android derleme çıktısı", en = "Android build output" }
+rebuild = [{ run = "./gradlew assembleDebug" }]
+
+[[rule]]
+id = "jvm.gradle-build"
+ecosystem = "jvm"
+kind = "build"
+dirs = ["build"]
+beside_any = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]
+inside_any = ["classes", "libs", "tmp", "kotlin", "reports", "generated", "test-results", "distributions", "resources"]
+title = { tr = "Gradle derleme çıktısı", en = "Gradle build output" }
+rebuild = [{ run = "./gradlew build" }]
+
+[[rule]]
+id = "jvm.gradle-cache"
+ecosystem = "jvm"
+kind = "cache"
+dirs = [".gradle", ".kotlin"]
+beside_any = ["build.gradle", "build.gradle.kts", "settings.gradle", "settings.gradle.kts"]
+title = { tr = "Gradle proje önbelleği", en = "Gradle project cache" }
+
+[[rule]]
+id = "jvm.maven"
+ecosystem = "jvm"
+kind = "build"
+dirs = ["target"]
+beside_any = ["pom.xml"]
+inside_any = ["classes", "test-classes", "maven-status", "maven-archiver", "generated-sources", "surefire-reports"]
+title = { tr = "Maven derleme çıktısı", en = "Maven build output" }
+rebuild = [{ run = "mvn package" }]
+
+[[rule]]
+id = "jvm.sbt"
+ecosystem = "jvm"
+kind = "build"
+dirs = ["target", "project/target", "project/project", ".bloop", ".metals"]
+beside_any = ["build.sbt"]
+title = { tr = "sbt derleme çıktısı", en = "sbt build output" }
+rebuild = [{ run = "sbt compile" }]
+
+# ---------------------------------------------------------------- iOS / macOS
+
+[[rule]]
+id = "apple.pods"
+ecosystem = "apple"
+kind = "dependencies"
+dirs = ["Pods"]
+beside_any = ["Podfile"]
+lockfiles = ["Podfile.lock"]
+title = { tr = "CocoaPods paketleri", en = "CocoaPods packages" }
+rebuild = [{ run = "pod install" }]
+
+[[rule]]
+id = "apple.derived"
+ecosystem = "apple"
+kind = "build"
+dirs = ["DerivedData"]
+beside_any = ["*.xcodeproj", "*.xcworkspace"]
+nested_git_ok = true
+title = { tr = "Xcode derleme verisi", en = "Xcode derived data" }
+
+[[rule]]
+id = "apple.build"
+ecosystem = "apple"
+kind = "build"
+dirs = ["build"]
+beside_any = ["*.xcodeproj", "*.xcworkspace"]
+inside_any = ["Build", "XCBuildData", "Debug-iphoneos", "Debug-iphonesimulator", "Release-iphoneos", "Debug", "Release"]
+title = { tr = "Xcode derleme çıktısı", en = "Xcode build output" }
+
+[[rule]]
+id = "apple.swiftpm"
+ecosystem = "apple"
+kind = "build"
+dirs = [".build"]
+beside_any = ["Package.swift"]
+nested_git_ok = true
+title = { tr = "Swift derleme klasörü", en = "Swift build folder" }
+rebuild = [{ run = "swift build" }]
+
+[[rule]]
+id = "apple.carthage"
+ecosystem = "apple"
+kind = "dependencies"
+dirs = ["Carthage/Build", "Carthage/Checkouts"]
+beside_any = ["Cartfile"]
+lockfiles = ["Cartfile.resolved"]
+nested_git_ok = true
+title = { tr = "Carthage paketleri", en = "Carthage packages" }
+rebuild = [{ run = "carthage bootstrap" }]
+
+# ---------------------------------------------------------------- Flutter / Dart
+
+[[rule]]
+id = "flutter.tool"
+ecosystem = "flutter"
+kind = "cache"
+dirs = [".dart_tool"]
+beside_any = ["pubspec.yaml"]
+# sqflite_common_ffi keeps the database of the running desktop app here.
+holds_data = true
+title = { tr = "Dart araç önbelleği", en = "Dart tool cache" }
+rebuild = [{ run = "flutter pub get" }]
+
+[[rule]]
+id = "flutter.build"
+ecosystem = "flutter"
+kind = "build"
+dirs = ["build"]
+beside_any = ["pubspec.yaml"]
+title = { tr = "Flutter derleme çıktısı", en = "Flutter build output" }
+rebuild = [{ run = "flutter build" }]
+
+# ---------------------------------------------------------------- .NET
+
+[[rule]]
+id = "dotnet.obj"
+ecosystem = "dotnet"
+kind = "build"
+dirs = ["obj"]
+beside_any = ["*.csproj", "*.fsproj", "*.vbproj"]
+title = { tr = ".NET ara dosyaları", en = ".NET intermediate files" }
+rebuild = [{ run = "dotnet build" }]
+
+[[rule]]
+id = "dotnet.bin"
+ecosystem = "dotnet"
+kind = "build"
+dirs = ["bin"]
+beside_any = ["*.csproj", "*.fsproj", "*.vbproj"]
+inside_any = ["Debug", "Release", "x64", "x86", "ARM64"]
+title = { tr = ".NET derleme çıktısı", en = ".NET build output" }
+rebuild = [{ run = "dotnet build" }]
+
+[[rule]]
+id = "dotnet.vs"
+ecosystem = "dotnet"
+kind = "cache"
+dirs = [".vs"]
+beside_any = ["*.sln", "*.slnx", "*.csproj", "*.vcxproj", "CMakeLists.txt"]
+title = { tr = "Visual Studio çalışma verisi", en = "Visual Studio workspace data" }
+review = { tr = "Açık sekmeler, kesme noktaları ve pencere düzeni de burada durur.", en = "Open tabs, breakpoints and window layout also live here." }
+
+# ---------------------------------------------------------------- C / C++
+
+[[rule]]
+id = "cpp.cmake"
+ecosystem = "cpp"
+kind = "build"
+self_any = ["CMakeCache.txt"]
+self_none = ["CMakeLists.txt", ".git"]
+source_mark = "CMakeLists.txt"
+usual_names = ["build", "out", "debug", "release"]
+nested_git_ok = true
+title = { tr = "CMake derleme klasörü", en = "CMake build folder" }
+note = { tr = "Elle verdiğin -D seçenekleri varsa yeniden yapılandırırken tekrar yazman gerekir.", en = "If you passed -D options by hand, you need to pass them again when configuring." }
+rebuild = [{ run = "cmake -S . -B {name}" }]
+
+[[rule]]
+id = "cpp.meson"
+ecosystem = "cpp"
+kind = "build"
+self_any = ["meson-private"]
+self_none = ["meson.build", ".git"]
+source_mark = "meson.build"
+usual_names = ["build", "out", "debug", "release"]
+title = { tr = "Meson derleme klasörü", en = "Meson build folder" }
+rebuild = [{ run = "meson setup {name}" }]
+
+[[rule]]
+id = "cpp.vcpkg"
+ecosystem = "cpp"
+kind = "dependencies"
+dirs = ["vcpkg_installed"]
+beside_any = ["vcpkg.json"]
+title = { tr = "vcpkg paketleri", en = "vcpkg packages" }
+rebuild = [{ run = "vcpkg install" }]
+
+[[rule]]
+id = "cpp.msbuild"
+ecosystem = "cpp"
+kind = "build"
+dirs = ["Debug", "Release", "x64", "Win32", "ipch"]
+beside_any = ["*.vcxproj", "*.sln", "*.slnx"]
+generic = true
+title = { tr = "Visual C++ derleme çıktısı", en = "Visual C++ build output" }
+
+# ---------------------------------------------------------------- Go
+
+[[rule]]
+id = "go.vendor"
+ecosystem = "go"
+kind = "dependencies"
+dirs = ["vendor"]
+beside_any = ["go.mod"]
+inside_any = ["modules.txt"]
+title = { tr = "Go modül kopyaları", en = "Vendored Go modules" }
+rebuild = [{ run = "go mod vendor" }]
+
+# ---------------------------------------------------------------- PHP
+
+[[rule]]
+id = "php.vendor"
+ecosystem = "php"
+kind = "dependencies"
+dirs = ["vendor"]
+beside_any = ["composer.json"]
+inside_any = ["autoload.php", "composer"]
+lockfiles = ["composer.lock"]
+title = { tr = "Composer paketleri", en = "Composer packages" }
+rebuild = [{ run = "composer install" }]
+
+[[rule]]
+id = "php.symfony"
+ecosystem = "php"
+kind = "cache"
+dirs = ["var/cache"]
+beside_any = ["symfony.lock"]
+title = { tr = "Symfony önbelleği", en = "Symfony cache" }
+rebuild = [{ run = "php bin/console cache:warmup" }]
+
+# ---------------------------------------------------------------- Ruby
+
+[[rule]]
+id = "ruby.bundle"
+ecosystem = "ruby"
+kind = "dependencies"
+dirs = ["vendor/bundle"]
+beside_any = ["Gemfile"]
+lockfiles = ["Gemfile.lock"]
+title = { tr = "Bundler paketleri", en = "Bundler gems" }
+rebuild = [{ run = "bundle install" }]
+
+[[rule]]
+id = "ruby.jekyll"
+ecosystem = "ruby"
+kind = "build"
+dirs = ["_site", ".jekyll-cache"]
+beside_any = ["_config.yml", "_config.yaml", "_config.toml"]
+title = { tr = "Jekyll çıktısı", en = "Jekyll output" }
+rebuild = [{ run = "bundle exec jekyll build" }]
+
+[[rule]]
+id = "ruby.rails"
+ecosystem = "ruby"
+kind = "cache"
+dirs = ["tmp/cache"]
+beside_all = ["Gemfile", "config.ru"]
+title = { tr = "Rails önbelleği", en = "Rails cache" }
+
+# ---------------------------------------------------------------- Elixir
+
+[[rule]]
+id = "elixir.build"
+ecosystem = "elixir"
+kind = "build"
+dirs = ["_build"]
+beside_any = ["mix.exs"]
+title = { tr = "Mix derleme çıktısı", en = "Mix build output" }
+rebuild = [{ run = "mix compile" }]
+
+[[rule]]
+id = "elixir.deps"
+ecosystem = "elixir"
+kind = "dependencies"
+dirs = ["deps"]
+beside_any = ["mix.exs"]
+lockfiles = ["mix.lock"]
+nested_git_ok = true
+title = { tr = "Hex paketleri", en = "Hex packages" }
+rebuild = [{ run = "mix deps.get" }]
+
+# ---------------------------------------------------------------- Haskell / OCaml / Elm / Zig
+
+[[rule]]
+id = "haskell.build"
+ecosystem = "functional"
+kind = "build"
+dirs = [".stack-work", "dist-newstyle"]
+beside_any = ["stack.yaml", "package.yaml", "cabal.project", "*.cabal"]
+title = { tr = "Haskell derleme çıktısı", en = "Haskell build output" }
+rebuild = [
+  { when = "stack.yaml", run = "stack build" },
+  { run = "cabal build" },
+]
+
+[[rule]]
+id = "ocaml.build"
+ecosystem = "functional"
+kind = "build"
+dirs = ["_build"]
+beside_any = ["dune-project"]
+title = { tr = "Dune derleme çıktısı", en = "Dune build output" }
+rebuild = [{ run = "dune build" }]
+
+[[rule]]
+id = "elm.stuff"
+ecosystem = "functional"
+kind = "cache"
+dirs = ["elm-stuff"]
+beside_any = ["elm.json"]
+title = { tr = "Elm derleme önbelleği", en = "Elm build cache" }
+rebuild = [{ run = "elm make" }]
+
+[[rule]]
+id = "zig.cache"
+ecosystem = "zig"
+kind = "build"
+dirs = [".zig-cache", "zig-cache", "zig-out"]
+beside_any = ["build.zig"]
+title = { tr = "Zig derleme çıktısı", en = "Zig build output" }
+rebuild = [{ run = "zig build" }]
+
+# ---------------------------------------------------------------- Unity
+
+[[rule]]
+id = "unity.library"
+ecosystem = "unity"
+kind = "cache"
+dirs = ["Library"]
+beside_all = ["Assets", "ProjectSettings"]
+busy_if = ["Temp/UnityLockfile"]
+title = { tr = "Unity içe aktarma önbelleği", en = "Unity import cache" }
+note = { tr = "Proje ilk açılışta varlıkları yeniden içe aktarır; büyük projede bu uzun sürebilir.", en = "Unity reimports every asset the next time you open the project, which can take a while on large projects." }
+
+[[rule]]
+id = "unity.temp"
+ecosystem = "unity"
+kind = "build"
+dirs = ["Temp", "Obj", "obj", "Logs"]
+beside_all = ["Assets", "ProjectSettings"]
+busy_if = ["Temp/UnityLockfile"]
+title = { tr = "Unity geçici dosyaları", en = "Unity temporary files" }
+
+# ---------------------------------------------------------------- Unreal Engine
+
+[[rule]]
+id = "unreal.intermediate"
+ecosystem = "unreal"
+kind = "build"
+dirs = ["Intermediate", "DerivedDataCache", "Saved/Cooked", "Saved/StagedBuilds", "Saved/ShaderDebugInfo", "Saved/Logs", "Saved/Crashes"]
+beside_any = ["*.uproject"]
+title = { tr = "Unreal ara dosyaları", en = "Unreal intermediate files" }
+note = { tr = "Saved içindeki ayarlara, otomatik kayıtlara ve oyun kayıtlarına dokunulmaz.", en = "Settings, autosaves and save games inside Saved are left alone." }
+
+[[rule]]
+id = "unreal.binaries"
+ecosystem = "unreal"
+kind = "build"
+dirs = ["Binaries"]
+beside_any = ["*.uproject"]
+beside_all = ["Source"]
+title = { tr = "Unreal derlenmiş modüller", en = "Unreal compiled modules" }
+note = { tr = "Projeyi açarken C++ modülleri yeniden derlenir.", en = "C++ modules are recompiled when you open the project." }
+
+[[rule]]
+id = "unreal.plugin"
+ecosystem = "unreal"
+kind = "build"
+dirs = ["Binaries", "Intermediate"]
+beside_any = ["*.uplugin"]
+beside_all = ["Source"]
+title = { tr = "Unreal eklenti derlemesi", en = "Unreal plugin build" }
+review = { tr = "Hazır satın alınan eklentilerde derlenmiş dosyalar olmadan eklenti çalışmayabilir.", en = "Plugins bought precompiled may stop working without these files." }
+
+# ---------------------------------------------------------------- Godot, Cocos, Defold
+
+[[rule]]
+id = "godot.cache"
+ecosystem = "godot"
+kind = "cache"
+# .godot also holds export passwords and editor state; only the parts that are made again are targets.
+dirs = [".godot/imported", ".godot/shader_cache", ".godot/mono/temp", ".import"]
+beside_any = ["project.godot"]
+title = { tr = "Godot içe aktarma önbelleği", en = "Godot import cache" }
+note = { tr = "Editör projeyi açınca yeniden oluşturur. Dışa aktarma ayarlarına dokunulmaz.", en = "The editor recreates it when you open the project. Export settings are left alone." }
+
+[[rule]]
+id = "cocos.cache"
+ecosystem = "game"
+kind = "cache"
+dirs = ["library", "temp"]
+beside_all = ["assets", "settings"]
+beside_any = ["project.json", "package.json"]
+generic = true
+title = { tr = "Cocos Creator önbelleği", en = "Cocos Creator cache" }
+
+[[rule]]
+id = "defold.build"
+ecosystem = "game"
+kind = "build"
+dirs = ["build", ".internal"]
+beside_any = ["game.project"]
+title = { tr = "Defold derleme çıktısı", en = "Defold build output" }
+
+# ---------------------------------------------------------------- Infrastructure and docs
+
+[[rule]]
+id = "infra.terraform"
+ecosystem = "infra"
+kind = "dependencies"
+# .terraform also holds the selected workspace and the backend settings.
+dirs = [".terraform/providers", ".terraform/modules", ".terraform/plugins"]
+beside_any = ["*.tf", "*.tofu"]
+nested_git_ok = true
+title = { tr = "Terraform sağlayıcıları", en = "Terraform providers" }
+note = { tr = "Durum dosyalarına (terraform.tfstate) ve seçili çalışma alanına dokunulmaz.", en = "State files (terraform.tfstate) and the selected workspace are left alone." }
+rebuild = [{ run = "terraform init" }]
+
+[[rule]]
+id = "infra.terragrunt"
+ecosystem = "infra"
+kind = "cache"
+dirs = [".terragrunt-cache"]
+beside_any = ["terragrunt.hcl"]
+nested_git_ok = true
+title = { tr = "Terragrunt önbelleği", en = "Terragrunt cache" }
+review = { tr = "Yerel durum kullanıyorsan tfstate dosyası bu önbelleğin içinde olabilir.", en = "If you use local state, the tfstate file may live inside this cache." }
+
+[[rule]]
+id = "infra.serverless"
+ecosystem = "infra"
+kind = "build"
+dirs = ["cdk.out", ".serverless", ".aws-sam"]
+beside_any = ["cdk.json", "serverless.yml", "serverless.yaml", "serverless.ts", "samconfig.toml", "template.yaml", "template.yml"]
+title = { tr = "Dağıtım paketleri", en = "Deployment packages" }
+
+[[rule]]
+id = "docs.output"
+ecosystem = "other"
+kind = "build"
+dirs = ["site", "public", "resources/_gen"]
+beside_any = ["mkdocs.yml", "hugo.toml", "hugo.yaml"]
+generic = true
+title = { tr = "Belge sitesi çıktısı", en = "Documentation site output" }
+
+[[rule]]
+id = "docs.sphinx"
+ecosystem = "python"
+kind = "build"
+dirs = ["_build"]
+beside_any = ["conf.py"]
+title = { tr = "Sphinx çıktısı", en = "Sphinx output" }
+rebuild = [{ run = "make html" }]
+
+# Last: folders that tag themselves as a cache but that we do not recognise (bford.info/cachedir).
+[[rule]]
+id = "generic.cachedir"
+ecosystem = "other"
+kind = "cache"
+self_any = ["CACHEDIR.TAG"]
+self_none = [".git"]
+needs_project = true
+title = { tr = "Etiketli önbellek", en = "Tagged cache" }
+review = { tr = "Oluşturan araç bunu önbellek olarak işaretlemiş, ama RepoDust hangi araç olduğunu bilmiyor.", en = "The tool that made this marked it as a cache, but RepoDust does not know which tool that was." }

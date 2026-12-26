@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <title>RepoDust</title>
+  <rect width="256" height="256" rx="58" fill="#F2A93B"/>
+  <g transform="translate(25 25.6) scale(0.8)">
+    <g fill="#17303D">
+      <path fill-rule="evenodd" d="M60 32h76a56 56 0 0 1 0 112H92v68a12 12 0 0 1-12 12H60a12 12 0 0 1-12-12V44a12 12 0 0 1 12-12zM92 72v32h42a16 16 0 0 0 0-32z"/>
+      <path d="M127.56 106.44L161.50 140.38A22 22 0 0 1 130.38 171.50L96.44 137.56z"/>
+    </g>
+    <g fill="#fff">
+      <circle cx="179" cy="189" r="16"/>
+      <circle cx="204" cy="214" r="11"/>
+      <circle cx="210" cy="178" r="7"/>
+    </g>
+  </g>
+</svg>

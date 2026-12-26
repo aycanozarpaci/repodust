@@ -1,0 +1,36 @@
+name: Something was judged wrong
+description: A folder was marked safe that should not be, or was removed when it should have stayed
+labels: [safety]
+body:
+  - type: markdown
+    attributes:
+      value: These reports come first. Please remove private names from paths before posting.
+  - type: input
+    id: folder
+    attributes:
+      label: Folder
+      description: Its path inside the project, and what kind of project it is
+      placeholder: "build/ in a CMake project"
+    validations:
+      required: true
+  - type: dropdown
+    id: shown
+    attributes:
+      label: How RepoDust showed it
+      options: [Safe, Look first, Protected, Not shown at all]
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What was wrong
+      description: What is in the folder, and why it should have been judged differently
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version and operating system
+      placeholder: "0.1.0, Windows 11"
+    validations:
+      required: true
