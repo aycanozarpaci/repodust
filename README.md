@@ -13,7 +13,7 @@ left behind, tells you why each one is safe to remove, and never touches your so
 [![Release](https://img.shields.io/github/v/release/aycanozarpaci/repodust)](https://github.com/aycanozarpaci/repodust/releases/latest)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE)
 
-[Download](#install) · [First cleanup](#your-first-cleanup) · [What it finds](#what-it-finds) · [How it stays safe](#how-it-stays-safe) · [Command line](#command-line)
+[Download](#install) · [First cleanup](#your-first-cleanup) · [What it finds](#what-it-finds) · [How it stays safe](#how-it-stays-safe) · [Command line](#command-line) · [Questions](#questions-and-answers)
 
 <img src="docs/screenshots/results.png" width="900" alt="Scan results: projects drawn as layers by age, with a cut line that selects the old ones">
 
@@ -149,7 +149,35 @@ legacy-store  (10 months ago)
 `clean` only ever removes items marked safe. `--older-than` takes values such as `30d`, `8w`, `6m` or `1y`,
 `--exclude` skips a folder, and `--min-size` hides small results. Run `repodust --help` for the rest.
 
-## Questions
+## Questions and answers
+
+<details>
+<summary><b>Does it follow symbolic links or Windows junctions? What if one points outside the project?</b></summary>
+
+No. The scan does not enter links, and a `node_modules` that is itself a link is not even listed.
+
+If a folder you delete contains a link, only the link goes. What it points to stays, whether you delete
+permanently or move to the trash and empty it later. Right before deleting, the folder is checked once more, and
+if it has turned into a link by then, it is left alone.
+
+[Tests](crates/core/tests/safety.rs) cover this with real junctions on Windows and symbolic links on macOS and
+Linux. On macOS they stop before emptying the trash, because the library RepoDust uses cannot list it there.
+
+There are two cases where RepoDust works with the real folder behind a link, because you or your tools chose it:
+
+- You start a scan from a folder that is a link.
+- A known cache, such as `.gradle`, was moved to another disk and linked. You then see its real location.
+
+System and personal folders stay off limits there too.
+</details>
+
+<details>
+<summary><b>My folder is called <code>build</code> or <code>target</code>, but I made it myself. Will it be deleted?</b></summary>
+
+Not because of its name. RepoDust looks for evidence of the tool that made the folder. Cargo, Rust's package
+manager and build tool, is a good example: a `target` folder only counts when Cargo's project file `Cargo.toml` is
+next to it and a marker file written by Cargo is inside. Files that git tracks are never removed.
+</details>
 
 <details>
 <summary><b>I cleaned up, but my disk is still full.</b></summary>
@@ -180,6 +208,8 @@ Either it is smaller than 1 MB, or RepoDust found no evidence of the tool that m
 | macOS | `~/Library/Application Support/app.repodust.desktop` | `~/Library/Application Support/RepoDust` |
 | Linux | `~/.config/app.repodust.desktop` | `~/.local/share/RepoDust` |
 </details>
+
+Something else? [Ask in the issues](https://github.com/aycanozarpaci/repodust/issues).
 
 ## Build from source
 

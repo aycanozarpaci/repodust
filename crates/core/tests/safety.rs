@@ -353,6 +353,50 @@ fn a_permanent_delete_removes_only_the_target() {
     assert_eq!(fs::read_to_string(outside).unwrap(), "do not touch");
 }
 
+/// Uses the real trash. Windows and Linux can list it, so there the test also empties what it put in:
+/// that is the moment the files behind a link would be lost. On macOS the three small folders stay.
+#[test]
+fn the_trash_never_takes_what_a_link_points_to() {
+    let mut lab = Lab::new();
+    let outside = lab.file("home/important/document.txt", "do not touch");
+    let important = lab.root.join("home/important");
+    let kept = || assert_eq!(fs::read_to_string(&outside).unwrap(), "do not touch");
+    lab.node_app("ws/web");
+    let modules = lab.ws().join("web/node_modules");
+    link_dir(&important, &modules.join("linked"));
+    // A cache folder stays and is emptied entry by entry, so here the link itself goes to the trash.
+    let cache = lab.root.join("home/relocated/_cacache");
+    lab.file("home/relocated/_cacache/content/x", "download");
+    link_dir(&important, &cache.join("linked"));
+    lab.env.vars.insert("npm_config_cache".into(), lab.root.join("home/relocated").display().to_string());
+    assert!(modules.join("linked/document.txt").exists() && cache.join("linked/document.txt").exists());
+
+    let out = lab.clean(&lab.scan(), Mode::Trash);
+    assert_eq!(out.iter().map(|o| o.status).collect::<Vec<_>>(), [Status::Done], "{out:?}");
+    assert!(!modules.exists());
+    kept();
+
+    let found = caches::scan_caches(&lab.env, RuleSet::builtin(), 0, &AtomicBool::new(false));
+    assert_eq!(found.iter().map(|f| f.rule.as_str()).collect::<Vec<_>>(), ["npm"]);
+    let jobs = [Job { finding: &found[0], project: None }];
+    let out = clean(&jobs, Mode::Trash, &lab.env, RuleSet::builtin(), &AtomicBool::new(false), &|_| {});
+    assert_eq!(out[0].status, Status::Done, "{out:?}");
+    assert_eq!(fs::read_dir(&cache).unwrap().count(), 0);
+    kept();
+
+    #[cfg(any(windows, target_os = "linux"))]
+    {
+        use trash::os_limited::{list, purge_all};
+        let mine: Vec<_> = list().unwrap().into_iter().filter(|i| i.original_parent.starts_with(&lab.root)).collect();
+        assert!(mine.iter().any(|i| i.name == "node_modules"), "{mine:?}");
+        // The link still works from inside the trash, so emptying it is a real test.
+        #[cfg(windows)]
+        assert!(mine.iter().any(|i| Path::new(&i.id).join("linked/document.txt").exists()), "{mine:?}");
+        purge_all(mine).unwrap();
+        kept();
+    }
+}
+
 #[test]
 fn a_node_modules_that_is_a_link_is_not_a_target() {
     let lab = Lab::new();
