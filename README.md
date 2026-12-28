@@ -209,7 +209,7 @@ Either it is smaller than 1 MB, or RepoDust found no evidence of the tool that m
 | Linux | `~/.config/app.repodust.desktop` | `~/.local/share/RepoDust` |
 </details>
 
-Something else? [Ask in the issues](https://github.com/aycanozarpaci/repodust/issues).
+Something else? [Ask in the discussions](https://github.com/aycanozarpaci/repodust/discussions/categories/q-a). For a bug or a wrong result, [open an issue](https://github.com/aycanozarpaci/repodust/issues/new/choose).
 
 ## Build from source
 
